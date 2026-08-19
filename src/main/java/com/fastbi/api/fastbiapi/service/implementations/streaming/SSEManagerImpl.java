@@ -7,6 +7,7 @@ import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 
 import java.io.IOException;
 import java.util.*;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.TimeUnit;
 
 @Service
@@ -19,11 +20,11 @@ public class SSEManagerImpl {
     private ObjectMapper objectMapper;
 
     private final Map<String, SseEmitter> clientEmitters = new ConcurrentHashMap<>();
-    private final int DEFAULT_TIMEOUT = 60 * 1000; // 1 minute
+    private final long DEFAULT_TIMEOUT = 60 * 1000; // 1 minute
 
     public SseEmitter createStream(String topics) {
         SseEmitter emitter = new SseEmitter(DEFAULT_TIMEOUT);
-        String clientId = UUID.random().toString();
+        String clientId = UUID.randomUUID().toString();
 
         clientEmitters.put(clientId, emitter);
         eventBus.subscribe(topics, emitter);
@@ -37,11 +38,7 @@ public class SSEManagerImpl {
         emitter.onTimeout(() -> {
             clientEmitters.remove(clientId);
             eventBus.unsubscribe(topics, emitter);
-            try {
-                emitter.completeWithError(new IOException("SSE timeout"));
-            } catch (IOException e) {
-                e.printStackTrace();
-            }
+            emitter.completeWithError(new IOException("SSE timeout"));
         });
 
         // Send connection event

@@ -1,24 +1,21 @@
 package com.fastbi.api.fastbiapi.security;
 
-import com.nimbusds.jwt.JJWT;
+import com.nimbusds.jwt.JWTParser;
 import com.nimbusds.jwt.SignedJWT;
-import com.nimbusds.jwt.model.RSAJWTClaimSet;
-import com.nimbusds.jwt.model.RSAJWTClaimsSet;
-import com.nimbusds.jwt.parser.JWTParser;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.GrantedAuthority;
-import org.springframework.security.core.authority.SimpleAuthority;
+import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Component;
 import org.springframework.web.filter.OncePerRequestFilter;
 
 import java.io.IOException;
-import java.security.Key;
 import java.util.*;
 import java.util.stream.Collectors;
 
@@ -39,14 +36,14 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
 
         if (token != null && !token.isEmpty()) {
             try {
-                SignedJWT signedJWT = JWTParser.parse(token);
+                SignedJWT signedJWT = (SignedJWT) JWTParser.parse(token);
 
                 String email = signedJWT.getJWTClaimsSet().getSubject();
                 String organizationName = signedJWT.getJWTClaimsSet().getStringClaim("organization_name");
 
                 // Get roles from claims
                 List<String> roles = new ArrayList<>();
-                if (signedJWT.getJWTClaimsSet().containsKey("roles")) {
+                if (signedJWT.getJWTClaimsSet().getClaim("roles") != null) {
                     Object claim = signedJWT.getJWTClaimsSet().getClaim("roles");
                     if (claim instanceof List) {
                         roles = (List<String>) claim;
@@ -56,7 +53,7 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
                 }
 
                 List<GrantedAuthority> authorities = roles.stream()
-                        .map(SimpleAuthority::new)
+                        .map(SimpleGrantedAuthority::new)
                         .collect(Collectors.toList());
 
                 Authentication authentication = new UsernamePasswordAuthenticationToken(

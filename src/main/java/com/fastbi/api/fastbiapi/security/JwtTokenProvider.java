@@ -1,13 +1,20 @@
 package com.fastbi.api.fastbiapi.security;
 
-import com.nimbusds.jwt.JJWT;
+import com.nimbusds.jose.JOSEException;
+import com.nimbusds.jose.JWSAlgorithm;
+import com.nimbusds.jose.JWSHeader;
+import com.nimbusds.jose.crypto.MACSigner;
+import com.nimbusds.jose.crypto.MACVerifier;
+import com.nimbusds.jwt.JWTClaimsSet;
+import com.nimbusds.jwt.JWTParser;
 import com.nimbusds.jwt.SignedJWT;
-import com.nimbusds.jwt.model.RSAJWTClaimsSet;
-import com.nimbusds.jwt.parser.JWTParser;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.security.core.GrantedAuthority;
 import org.springframework.stereotype.Component;
 
-import java.util.*;
+import java.text.ParseException;
+import java.util.Collection;
+import java.util.Date;
 import java.util.stream.Collectors;
 
 @Component
@@ -30,28 +37,36 @@ public class JwtTokenProvider {
                 .map(GrantedAuthority::getAuthority)
                 .collect(Collectors.joining(","));
 
-        return JJWT.create()
-                .withSubject(username)
-                .withIssuedAt(now)
-                .withExpiresAt(expiry)
-                .withClaim("organization_name", "")
-                .withClaim("roles", rolesClaim)
-                .sign(JJWT.HMAC_ALGORITHM_HS256, jwtSecret);
+        JWTClaimsSet claimsSet = new JWTClaimsSet.Builder()
+                .subject(username)
+                .issueTime(now)
+                .expirationTime(expiry)
+                .claim("organization_name", "")
+                .claim("roles", rolesClaim)
+                .build();
+
+        SignedJWT signedJWT = new SignedJWT(new JWSHeader(JWSAlgorithm.HS256), claimsSet);
+        try {
+            signedJWT.sign(new MACSigner(jwtSecret.getBytes()));
+        } catch (JOSEException e) {
+            throw new RuntimeException("Failed to sign JWT token", e);
+        }
+        return signedJWT.serialize();
     }
 
     public String getUsernameFromToken(String token) {
         try {
-            SignedJWT signedJWT = JWTParser.parse(token);
+            SignedJWT signedJWT = (SignedJWT) JWTParser.parse(token);
             return signedJWT.getJWTClaimsSet().getSubject();
-        } catch (Exception e) {
+        } catch (ParseException e) {
             return null;
         }
     }
 
     public boolean validateToken(String token) {
         try {
-            SignedJWT signedJWT = JWTParser.parse(token);
-            return true;
+            SignedJWT signedJWT = (SignedJWT) JWTParser.parse(token);
+            return signedJWT.verify(new MACVerifier(jwtSecret.getBytes()));
         } catch (Exception e) {
             return false;
         }

@@ -4,6 +4,8 @@ import com.fastbi.api.fastbiapi.model.ReportTemplate;
 import com.fastbi.api.fastbiapi.model.ReportRun;
 import com.fastbi.api.fastbiapi.model.ReportRunStage;
 import com.fastbi.api.fastbiapi.repository.ReportRunRepository;
+import jakarta.persistence.EntityManager;
+import jakarta.persistence.PersistenceContext;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -18,6 +20,9 @@ public class ReportRunStateMachineService {
     @Autowired
     private ReportRunRepository reportRunRepository;
 
+    @PersistenceContext
+    private EntityManager entityManager;
+
     public ReportRun createRun(String organizationName, String templateName) {
         ReportRun run = new ReportRun(organizationName, templateName);
         run.setStatus(ReportRun.SCHEDULED);
@@ -25,7 +30,7 @@ public class ReportRunStateMachineService {
     }
 
     public ReportRun getRunById(UUID runId, String organizationName) {
-        return reportRunRepository.findByIdAndOrganization(runId, organizationName)
+        return reportRunRepository.findByIdAndOrganizationName(runId, organizationName)
                 .orElseThrow(() -> new RuntimeException("Report run not found"));
     }
 
@@ -41,10 +46,9 @@ public class ReportRunStateMachineService {
             jpql = "SELECT r FROM ReportRun r WHERE r.organizationName = :orgName ORDER BY r.createdAt DESC";
         }
 
-        return reportRunRepository.getEntityManager()
-                .createQuery(jpql, ReportRun.class)
-                .setParameters(params)
-                .getResultList();
+        var query = entityManager.createQuery(jpql, ReportRun.class);
+        params.forEach(query::setParameter);
+        return query.getResultList();
     }
 
     public boolean validateTransition(ReportRun run, String newStatus) {

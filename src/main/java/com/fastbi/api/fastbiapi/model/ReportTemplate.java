@@ -3,8 +3,6 @@ package com.fastbi.api.fastbiapi.model;
 import jakarta.persistence.*;
 import java.time.LocalDateTime;
 import java.util.UUID;
-import java.util.HashSet;
-import java.util.Set;
 
 @Entity
 @Table(name = "report_templates")
@@ -39,6 +37,9 @@ public class ReportTemplate {
     @Column(name = "parent_template_id")
     private UUID parentTemplateId;
 
+    @Column(name = "usage_count", nullable = false)
+    private int usageCount;
+
     @Column(name = "created_at", nullable = false, updatable = false)
     private LocalDateTime createdAt;
 
@@ -47,12 +48,6 @@ public class ReportTemplate {
 
     @Column(name = "deleted_at")
     private LocalDateTime deletedAt;
-
-    @OneToMany(mappedBy = "template", cascade = CascadeType.ALL, fetch = FetchType.LAZY)
-    private Set<ReportTemplateSection> sections = new HashSet<>();
-
-    @OneToMany(mappedBy = "template", cascade = CascadeType.ALL, fetch = FetchType.LAZY)
-    private Set<ReportTemplateVersion> versionsList = new HashSet<>();
 
     // Default constructor
     public ReportTemplate() {
@@ -99,6 +94,9 @@ public class ReportTemplate {
     public UUID getParentTemplateId() { return parentTemplateId; }
     public void setParentTemplateId(UUID parentTemplateId) { this.parentTemplateId = parentTemplateId; }
 
+    public int getUsageCount() { return usageCount; }
+    public void setUsageCount(int usageCount) { this.usageCount = usageCount; }
+
     public LocalDateTime getCreatedAt() { return createdAt; }
     public void setCreatedAt(LocalDateTime createdAt) { this.createdAt = createdAt; }
 
@@ -107,18 +105,4 @@ public class ReportTemplate {
 
     public LocalDateTime getDeletedAt() { return deletedAt; }
     public void setDeletedAt(LocalDateTime deletedAt) { this.deletedAt = deletedAt; }
-
-    public Set<ReportTemplateSection> getSections() { return sections; }
-    public void setSections(Set<ReportTemplateSection> sections) { this.sections = sections; }
-
-    public Set<ReportTemplateVersion> getVersionsList() { return versionsList; }
-    public void setVersionsList(Set<ReportTemplateVersion> versionsList) { this.versionsList = versionsList; }
-
-    public void addSection(ReportTemplateSection section) {
-        this.sections.add(section);
-    }
-
-    public void addVersion(ReportTemplateVersion version) {
-        this.versionsList.add(version);
-    }
 }

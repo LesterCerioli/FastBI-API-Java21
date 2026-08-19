@@ -10,13 +10,13 @@ public interface ReportRunRepository extends JpaRepository<ReportRun, UUID> {
 
     List<ReportRun> findByOrganizationName(String organizationName);
 
-    List<ReportRun> findByOrganizationAndTemplate(String organizationName, String templateName);
+    List<ReportRun> findByOrganizationNameAndTemplateName(String organizationName, String templateName);
 
-    List<ReportRun> findByOrganizationAndStatus(String organizationName, String status);
+    List<ReportRun> findByOrganizationNameAndStatus(String organizationName, String status);
 
-    List<ReportRun> findByParentRunId(UUID parentRunId, String organizationName);
+    List<ReportRun> findByParentRunIdAndOrganizationName(UUID parentRunId, String organizationName);
 
-    List<ReportRun> findAllByOrganizationOrderByCreatedAtDesc(String organizationName);
+    List<ReportRun> findAllByOrganizationNameOrderByCreatedAtDesc(String organizationName);
 
-    Optional<ReportRun> findByIdAndOrganization(UUID id, String organizationName);
+    Optional<ReportRun> findByIdAndOrganizationName(UUID id, String organizationName);
 }

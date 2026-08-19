@@ -3,6 +3,8 @@ package com.fastbi.api.fastbiapi.controller;
 import com.fastbi.api.fastbiapi.model.ReportRun;
 import com.fastbi.api.fastbiapi.model.ReportRunStage;
 import com.fastbi.api.fastbiapi.repository.ReportRunRepository;
+import jakarta.persistence.EntityManager;
+import jakarta.persistence.PersistenceContext;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -20,6 +22,9 @@ public class ReportRunController {
 
     @Autowired
     private ReportRunRepository reportRunRepository;
+
+    @PersistenceContext
+    private EntityManager entityManager;
 
     @PostMapping
     public ResponseEntity<ReportRun> createRun(
@@ -49,10 +54,9 @@ public class ReportRunController {
             params.put("orgName", organizationName);
         }
 
-        List<ReportRun> runs = reportRunRepository.getEntityManager()
-                .createQuery(jpql, ReportRun.class)
-                .setParameters(params)
-                .getResultList();
+        var query = entityManager.createQuery(jpql, ReportRun.class);
+        params.forEach(query::setParameter);
+        List<ReportRun> runs = query.getResultList();
 
         return ResponseEntity.ok(runs);
     }
@@ -64,7 +68,7 @@ public class ReportRunController {
 
         // In a real implementation, created_at would be a timestamp
         // For now, we'll search by organization and return the most recent
-        List<ReportRun> runs = listRuns(organizationName).getBody();
+        List<ReportRun> runs = listRuns(organizationName, null).getBody();
 
         if (runs != null && !runs.isEmpty()) {
             return ResponseEntity.ok(runs.get(0));
@@ -79,8 +83,7 @@ public class ReportRunController {
             @RequestParam(value = "organization_name", required = true) String organizationName,
             @RequestParam(value = "new_status") String newStatus) {
 
-        List<ReportRun> runs = reportRunRepository.getEntityManager()
-                .createQuery(
+        List<ReportRun> runs = entityManager.createQuery(
                         "SELECT r FROM ReportRun r WHERE r.organizationName = :orgName ORDER BY r.createdAt DESC",
                         ReportRun.class)
                 .setParameter("orgName", organizationName)
@@ -98,16 +101,8 @@ public class ReportRunController {
             run.setStartedAt(LocalDateTime.now());
 
             // Add stage transition
-            ReportRunStage stage = new ReportRunStage();
-            stage.setRunId(run.getId());
-            stage.setStageName(run.getStatus());
-            stage.setStatus(run.getStatus());
-            reportRunRepository.getEntityManager()
-                    .createNativeQuery("INSERT INTO report_run_stages (run_id, stage_name, started_at, status) VALUES (?, ?, NOW(), ?)")
-                    .setParameter(1, run.getId())
-                    .setParameter(2, run.getStatus())
-                    .setParameter(3, run.getStatus())
-                    .executeUpdate();
+            ReportRunStage stage = new ReportRunStage(run.getId(), run.getStatus(), run.getStatus());
+            entityManager.persist(stage);
 
             reportRunRepository.save(run);
             return ResponseEntity.ok(Map.of("message", "Transition to " + newStatus + " successful"));
@@ -122,8 +117,7 @@ public class ReportRunController {
             @PathVariable("created_at") String createdAt,
             @RequestParam(value = "organization_name", required = true) String organizationName) {
 
-        List<ReportRun> runs = reportRunRepository.getEntityManager()
-                .createQuery(
+        List<ReportRun> runs = entityManager.createQuery(
                         "SELECT r FROM ReportRun r WHERE r.organizationName = :orgName ORDER BY r.createdAt DESC",
                         ReportRun.class)
                 .setParameter("orgName", organizationName)
@@ -156,10 +150,9 @@ public class ReportRunController {
         params.put("orgName", organizationName);
         params.put("stageStartedAt", stageStartedAt);
 
-        List<ReportRun> runs = reportRunRepository.getEntityManager()
-                .createQuery(jpql, ReportRun.class)
-                .setParameters(params)
-                .getResultList();
+        var query = entityManager.createQuery(jpql, ReportRun.class);
+        params.forEach(query::setParameter);
+        List<ReportRun> runs = query.getResultList();
 
         return ResponseEntity.ok(runs);
     }

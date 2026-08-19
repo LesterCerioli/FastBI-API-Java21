@@ -14,7 +14,7 @@ public interface ReportTemplateRepository extends JpaRepository<ReportTemplate, 
 
     List<ReportTemplate> findByScope(String scope);
 
-    List<ReportTemplate> findAllByOrganizationOrderByVersionDesc(String organizationName);
+    List<ReportTemplate> findAllByOrganizationNameOrderByVersionDesc(String organizationName);
 
     List<ReportTemplate> findByParentTemplateId(UUID parentId);
 }

@@ -8,7 +8,9 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.security.core.Authentication;
 import org.springframework.security.core.userdetails.UserDetails;
+import org.springframework.security.core.userdetails.UserDetailsService;
 import org.springframework.security.core.userdetails.UsernameNotFoundException;
 import org.springframework.web.bind.annotation.*;
 
@@ -45,7 +47,7 @@ public class AuthController {
             );
 
             UserDetails userDetails = userDetailsService().loadUserByUsername(clientId);
-            String token = jwtTokenProvider.generateToken(userDetails.getAuthorities());
+            String token = jwtTokenProvider.generateToken(clientId, userDetails.getAuthorities());
 
             Map<String, Object> response = new HashMap<>();
             response.put("token", token);
@@ -76,7 +78,7 @@ public class AuthController {
         return ResponseEntity.ok(response);
     }
 
-    private UserDetails userDetailsService() {
+    private UserDetailsService userDetailsService() {
         return username -> {
             User user = userRepository.findByEmail(username)
                     .orElseThrow(() -> new UsernameNotFoundException("User not found with email: " + username));

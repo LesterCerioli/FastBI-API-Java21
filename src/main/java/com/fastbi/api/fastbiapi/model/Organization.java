@@ -3,7 +3,6 @@ package com.fastbi.api.fastbiapi.model;
 import jakarta.persistence.*;
 import java.time.LocalDateTime;
 import java.util.UUID;
-import java.util.Set;
 
 @Entity
 @Table(name = "organizations")
@@ -28,9 +27,6 @@ public class Organization {
 
     @Column(name = "deleted_at")
     private LocalDateTime deletedAt;
-
-    @OneToMany(mappedBy = "organization", cascade = CascadeType.ALL, fetch = FetchType.LAZY)
-    private Set<User> users;
 
     // Default constructor
     public Organization() {
@@ -63,7 +59,4 @@ public class Organization {
 
     public LocalDateTime getDeletedAt() { return deletedAt; }
     public void setDeletedAt(LocalDateTime deletedAt) { this.deletedAt = deletedAt; }
-
-    public Set<User> getUsers() { return users; }
-    public void setUsers(Set<User> users) { this.users = users; }
 }

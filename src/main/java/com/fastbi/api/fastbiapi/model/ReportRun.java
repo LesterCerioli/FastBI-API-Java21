@@ -3,8 +3,6 @@ package com.fastbi.api.fastbiapi.model;
 import jakarta.persistence.*;
 import java.time.LocalDateTime;
 import java.util.UUID;
-import java.util.HashSet;
-import java.util.Set;
 
 @Entity
 @Table(name = "report_runs")
@@ -53,9 +51,6 @@ public class ReportRun {
 
     @Column(name = "parent_run_id")
     private UUID parentRunId;
-
-    @OneToMany(mappedBy = "reportRun", cascade = CascadeType.ALL, fetch = FetchType.LAZY)
-    private Set<ReportRunStage> stages = new HashSet<>();
 
     // Report state machine constants
     public static final String SCHEDULED = "SCHEDULED";
@@ -134,13 +129,6 @@ public class ReportRun {
 
     public UUID getParentRunId() { return parentRunId; }
     public void setParentRunId(UUID parentRunId) { this.parentRunId = parentRunId; }
-
-    public Set<ReportRunStage> getStages() { return stages; }
-    public void setStages(Set<ReportRunStage> stages) { this.stages = stages; }
-
-    public void addStage(ReportRunStage stage) {
-        this.stages.add(stage);
-    }
 
     public boolean canTransitionTo(String newStatus) {
         // Define valid transitions

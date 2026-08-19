@@ -3,8 +3,6 @@ package com.fastbi.api.fastbiapi.model;
 import jakarta.persistence.*;
 import java.time.LocalDateTime;
 import java.util.UUID;
-import java.util.Set;
-import java.util.HashSet;
 
 @Entity
 @Table(name = "report_template_versions")
@@ -37,9 +35,6 @@ public class ReportTemplateVersion {
 
     @Column(name = "created_by")
     private String createdBy;
-
-    @OneToMany(mappedBy = "version", cascade = CascadeType.ALL, fetch = FetchType.LAZY)
-    private Set<ReportTemplateSection> sections = new HashSet<>();
 
     // Default constructor
     public ReportTemplateVersion() {
@@ -82,11 +77,4 @@ public class ReportTemplateVersion {
 
     public String getCreatedBy() { return createdBy; }
     public void setCreatedBy(String createdBy) { this.createdBy = createdBy; }
-
-    public Set<ReportTemplateSection> getSections() { return sections; }
-    public void setSections(Set<ReportTemplateSection> sections) { this.sections = sections; }
-
-    public void addSection(ReportTemplateSection section) {
-        this.sections.add(section);
-    }
 }

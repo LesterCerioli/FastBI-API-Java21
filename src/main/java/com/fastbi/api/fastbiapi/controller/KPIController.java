@@ -2,6 +2,8 @@ package com.fastbi.api.fastbiapi.controller;
 
 import com.fastbi.api.fastbiapi.model.KPI;
 import com.fastbi.api.fastbiapi.repository.KPIRepository;
+import jakarta.persistence.EntityManager;
+import jakarta.persistence.PersistenceContext;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -18,6 +20,9 @@ public class KPIController {
 
     @Autowired
     private KPIRepository kpiRepository;
+
+    @PersistenceContext
+    private EntityManager entityManager;
 
     @PostMapping
     public ResponseEntity<KPI> createKPI(@RequestBody KPI kpi) {
@@ -62,10 +67,9 @@ public class KPIController {
 
         jpql += " ORDER BY k.createdAt DESC";
 
-        List<KPI> kpis = kpiRepository.getEntityManager()
-                .createQuery(jpql, KPI.class)
-                .setParameters(params)
-                .getResultList();
+        var query = entityManager.createQuery(jpql, KPI.class);
+        params.forEach(query::setParameter);
+        List<KPI> kpis = query.getResultList();
 
         return ResponseEntity.ok(kpis);
     }
@@ -75,7 +79,7 @@ public class KPIController {
             @PathVariable("code") String code,
             @RequestParam(value = "organization_name", required = true) String organizationName) {
 
-        Optional<KPI> kpi = kpiRepository.findByCodeAndOrganization(code, organizationName);
+        Optional<KPI> kpi = kpiRepository.findByCodeAndOrganizationName(code, organizationName);
 
         if (kpi.isPresent()) {
             return ResponseEntity.ok(kpi.get());
@@ -90,7 +94,7 @@ public class KPIController {
             @RequestParam(value = "organization_name", required = true) String organizationName,
             @RequestBody KPI kpiDetails) {
 
-        Optional<KPI> kpiOptional = kpiRepository.findByCodeAndOrganization(code, organizationName);
+        Optional<KPI> kpiOptional = kpiRepository.findByCodeAndOrganizationName(code, organizationName);
 
         if (kpiOptional.isPresent()) {
             KPI kpi = kpiOptional.get();
@@ -111,7 +115,7 @@ public class KPIController {
             @PathVariable("code") String code,
             @RequestParam(value = "organization_name", required = true) String organizationName) {
 
-        Optional<KPI> kpiOptional = kpiRepository.findByCodeAndOrganization(code, organizationName);
+        Optional<KPI> kpiOptional = kpiRepository.findByCodeAndOrganizationName(code, organizationName);
 
         if (kpiOptional.isPresent()) {
             kpiRepository.delete(kpiOptional.get());
@@ -129,7 +133,7 @@ public class KPIController {
 
         // For history, we'll return the KPI itself (in a real implementation,
         // this would be a separate KPIHistory entity)
-        Optional<KPI> kpi = kpiRepository.findByCodeAndOrganization(code, organizationName);
+        Optional<KPI> kpi = kpiRepository.findByCodeAndOrganizationName(code, organizationName);
 
         if (kpi.isPresent()) {
             List<KPI> history = new java.util.ArrayList<>();

@@ -3,8 +3,6 @@ package com.fastbi.api.fastbiapi.model;
 import jakarta.persistence.*;
 import java.time.LocalDateTime;
 import java.util.UUID;
-import java.util.Set;
-import java.util.HashSet;
 
 @Entity
 @Table(name = "roles")
@@ -23,9 +21,6 @@ public class Role {
 
     @Column(name = "created_at", nullable = false, updatable = false)
     private LocalDateTime createdAt;
-
-    @OneToMany(mappedBy = "role", cascade = CascadeType.ALL, fetch = FetchType.LAZY)
-    private Set<User> users = new HashSet<>();
 
     // Default constructor
     public Role() {
@@ -51,11 +46,4 @@ public class Role {
 
     public LocalDateTime getCreatedAt() { return createdAt; }
     public void setCreatedAt(LocalDateTime createdAt) { this.createdAt = createdAt; }
-
-    public Set<User> getUsers() { return users; }
-    public void setUsers(Set<User> users) { this.users = users; }
-
-    public void addUser(User user) {
-        this.users.add(user);
-    }
 }

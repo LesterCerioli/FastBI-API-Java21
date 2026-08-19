@@ -2,6 +2,8 @@ package com.fastbi.api.fastbiapi.service.implementations.kpis;
 
 import com.fastbi.api.fastbiapi.model.KPI;
 import com.fastbi.api.fastbiapi.repository.KPIRepository;
+import jakarta.persistence.EntityManager;
+import jakarta.persistence.PersistenceContext;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -16,6 +18,9 @@ public class KPIService {
     @Autowired
     private KPIRepository kpiRepository;
 
+    @PersistenceContext
+    private EntityManager entityManager;
+
     public KPI createKPI(KPI kpi) {
         kpi.setId(java.util.UUID.randomUUID());
         kpi.setCreatedAt(java.time.LocalDateTime.now());
@@ -24,7 +29,7 @@ public class KPIService {
     }
 
     public KPI getKPIById(UUID kpiId, String organizationName) {
-        return kpiRepository.findByCodeAndOrganization(kpiId.toString(), organizationName)
+        return kpiRepository.findByCodeAndOrganizationName(kpiId.toString(), organizationName)
                 .orElseThrow(() -> new RuntimeException("KPI not found"));
     }
 
@@ -53,10 +58,9 @@ public class KPIService {
 
         jpql += " ORDER BY k.createdAt DESC";
 
-        return kpiRepository.getEntityManager()
-                .createQuery(jpql, KPI.class)
-                .setParameters(params)
-                .getResultList();
+        var query = entityManager.createQuery(jpql, KPI.class);
+        params.forEach(query::setParameter);
+        return query.getResultList();
     }
 
     public KPI updateKPI(UUID kpiId, String organizationName, KPI kpiDetails) {

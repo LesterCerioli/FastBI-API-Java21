@@ -12,5 +12,5 @@ public interface UserRepository extends JpaRepository<User, UUID> {
 
     List<User> findByOrganizationId(UUID orgId);
 
-    Optional<User> findByIdAndOrganization(UUID id, UUID orgId);
+    Optional<User> findByIdAndOrganizationId(UUID id, UUID orgId);
 }

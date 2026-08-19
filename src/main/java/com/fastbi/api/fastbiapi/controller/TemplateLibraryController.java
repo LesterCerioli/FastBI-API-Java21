@@ -2,8 +2,9 @@ package com.fastbi.api.fastbiapi.controller;
 
 import com.fastbi.api.fastbiapi.model.ReportTemplate;
 import com.fastbi.api.fastbiapi.model.ReportTemplateVersion;
-import com.fastbi.api.fastbiapi.model.ReportTemplateSection;
 import com.fastbi.api.fastbiapi.repository.ReportTemplateRepository;
+import jakarta.persistence.EntityManager;
+import jakarta.persistence.PersistenceContext;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -20,6 +21,9 @@ public class TemplateLibraryController {
 
     @Autowired
     private ReportTemplateRepository templateRepository;
+
+    @PersistenceContext
+    private EntityManager entityManager;
 
     @GetMapping
     public ResponseEntity<List<ReportTemplate>> listTemplates(
@@ -41,10 +45,7 @@ public class TemplateLibraryController {
             jpql = "SELECT r FROM ReportTemplate r";
         }
 
-        List<ReportTemplate> templates = templateRepository.getEntityManager()
-                .createQuery(jpql, ReportTemplate.class)
-                .setParameters(params)
-                .getResultList();
+        List<ReportTemplate> templates = findList(jpql, params, ReportTemplate.class);
 
         return ResponseEntity.ok(templates);
     }
@@ -87,10 +88,7 @@ public class TemplateLibraryController {
             params.put("name", name);
         }
 
-        Optional<ReportTemplate> template = templateRepository.getEntityManager()
-                .createQuery(jpql, ReportTemplate.class)
-                .setParameters(params)
-                .getSingleResult();
+        Optional<ReportTemplate> template = findOptional(jpql, params, ReportTemplate.class);
 
         return template.map(ResponseEntity::ok).orElseGet(() -> ResponseEntity.notFound().build());
     }
@@ -113,10 +111,7 @@ public class TemplateLibraryController {
             params.put("name", name);
         }
 
-        Optional<ReportTemplate> optionalTemplate = templateRepository.getEntityManager()
-                .createQuery(jpql, ReportTemplate.class)
-                .setParameters(params)
-                .getSingleResult();
+        Optional<ReportTemplate> optionalTemplate = findOptional(jpql, params, ReportTemplate.class);
 
         if (optionalTemplate.isPresent()) {
             ReportTemplate template = optionalTemplate.get();
@@ -157,10 +152,7 @@ public class TemplateLibraryController {
             params.put("name", name);
         }
 
-        Optional<ReportTemplate> optionalTemplate = templateRepository.getEntityManager()
-                .createQuery(jpql, ReportTemplate.class)
-                .setParameters(params)
-                .getSingleResult();
+        Optional<ReportTemplate> optionalTemplate = findOptional(jpql, params, ReportTemplate.class);
 
         if (optionalTemplate.isPresent()) {
             ReportTemplate original = optionalTemplate.get();
@@ -182,7 +174,7 @@ public class TemplateLibraryController {
     }
 
     @PostMapping("/{name}/rollback/{version}")
-    public ResponseEntity<ReportTemplate> rollbackTemplate(
+    public ResponseEntity<?> rollbackTemplate(
             @PathVariable("name") String name,
             @PathVariable("version") int version,
             @RequestParam(value = "organization_name", required = true) String organizationName) {
@@ -199,23 +191,16 @@ public class TemplateLibraryController {
             params.put("name", name);
         }
 
-        Optional<ReportTemplate> optionalTemplate = templateRepository.getEntityManager()
-                .createQuery(jpql, ReportTemplate.class)
-                .setParameters(params)
-                .getSingleResult();
+        Optional<ReportTemplate> optionalTemplate = findOptional(jpql, params, ReportTemplate.class);
 
         if (optionalTemplate.isPresent()) {
             ReportTemplate template = optionalTemplate.get();
 
             // Find the version to rollback to
             String rollbackJpql = "SELECT v FROM ReportTemplateVersion v WHERE v.templateId = :templateId AND v.versionNumber = :version";
-            Map<String, Object> rollbackParams = new java.util.HashMap<>();
-            rollbackParams.put("templateId", template.getId());
-            rollbackParams.put("version", version);
-
-            List<ReportTemplateVersion> versions = templateRepository.getEntityManager()
-                    .createQuery(rollbackJpql, ReportTemplateVersion.class)
-                    .setParameters(rollbackParams)
+            List<ReportTemplateVersion> versions = entityManager.createQuery(rollbackJpql, ReportTemplateVersion.class)
+                    .setParameter("templateId", template.getId())
+                    .setParameter("version", version)
                     .getResultList();
 
             if (!versions.isEmpty()) {
@@ -250,22 +235,15 @@ public class TemplateLibraryController {
             params.put("orgName", organizationName);
 
             // Get the template first to get its ID
-            Optional<ReportTemplate> templateOpt = templateRepository.getEntityManager()
-                    .createQuery(jpql, ReportTemplate.class)
-                    .setParameters(params)
-                    .getSingleResult();
+            Optional<ReportTemplate> templateOpt = findOptional(jpql, params, ReportTemplate.class);
 
             if (templateOpt.isPresent()) {
                 UUID templateId = templateOpt.get().getId();
 
                 // Now get versions
                 String versionsJpql = "SELECT v FROM ReportTemplateVersion v WHERE v.templateId = :templateId ORDER BY v.versionNumber DESC";
-                Map<String, Object> versionsParams = new java.util.HashMap<>();
-                versionsParams.put("templateId", templateId);
-
-                List<ReportTemplateVersion> versions = templateRepository.getEntityManager()
-                        .createQuery(versionsJpql, ReportTemplateVersion.class)
-                        .setParameters(versionsParams)
+                List<ReportTemplateVersion> versions = entityManager.createQuery(versionsJpql, ReportTemplateVersion.class)
+                        .setParameter("templateId", templateId)
                         .getResultList();
 
                 return ResponseEntity.ok(versions);
@@ -289,28 +267,34 @@ public class TemplateLibraryController {
             params.put("name", name);
             params.put("orgName", organizationName);
 
-            Optional<ReportTemplate> templateOpt = templateRepository.getEntityManager()
-                    .createQuery(jpql, ReportTemplate.class)
-                    .setParameters(params)
-                    .getSingleResult();
+            Optional<ReportTemplate> templateOpt = findOptional(jpql, params, ReportTemplate.class);
 
             if (templateOpt.isPresent()) {
                 UUID templateId = templateOpt.get().getId();
 
                 String versionJpql = "SELECT v FROM ReportTemplateVersion v WHERE v.templateId = :templateId AND v.versionNumber = :version";
-                Map<String, Object> versionParams = new java.util.HashMap<>();
-                versionParams.put("templateId", templateId);
-                versionParams.put("version", version);
-
-                Optional<ReportTemplateVersion> versionOpt = templateRepository.getEntityManager()
-                        .createQuery(versionJpql, ReportTemplateVersion.class)
-                        .setParameters(versionParams)
-                        .getSingleResult();
+                Optional<ReportTemplateVersion> versionOpt = entityManager.createQuery(versionJpql, ReportTemplateVersion.class)
+                        .setParameter("templateId", templateId)
+                        .setParameter("version", version)
+                        .getResultStream()
+                        .findFirst();
 
                 return versionOpt.map(ResponseEntity::ok).orElseGet(() -> ResponseEntity.notFound().build());
             }
         }
 
         return ResponseEntity.notFound().build();
+    }
+
+    private <T> List<T> findList(String jpql, Map<String, Object> params, Class<T> type) {
+        var query = entityManager.createQuery(jpql, type);
+        params.forEach(query::setParameter);
+        return query.getResultList();
+    }
+
+    private <T> Optional<T> findOptional(String jpql, Map<String, Object> params, Class<T> type) {
+        var query = entityManager.createQuery(jpql, type);
+        params.forEach(query::setParameter);
+        return query.getResultStream().findFirst();
     }
 }

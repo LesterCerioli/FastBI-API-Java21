@@ -3,8 +3,11 @@ package com.fastbi.api.fastbiapi.service.implementations.streaming;
 import org.springframework.stereotype.Service;
 import org.springframework.web.util.ContentCachingRequestWrapper;
 
+import java.time.LocalDateTime;
 import java.util.*;
 import java.util.concurrent.*;
+import java.util.concurrent.atomic.AtomicLong;
+import java.util.stream.Collectors;
 
 @Service
 public class MetricsCollectorImpl {
@@ -21,6 +24,10 @@ public class MetricsCollectorImpl {
         scheduler.scheduleAtFixedRate(this::publishSnapshot, 5, 5, TimeUnit.SECONDS);
     }
 
+    private void publishSnapshot() {
+        getAggregatedSnapshot();
+    }
+
     public void recordRequest(String method, String path, int statusCode, long latencyMs) {
         MetricSnapshot snapshot = new MetricSnapshot(method, path, statusCode, latencyMs);
 
@@ -31,7 +38,7 @@ public class MetricsCollectorImpl {
         requestQueue.offer(snapshot);
 
         // Update status code counts
-        statusCodeCounts.compute(method, (k, v) -> {
+        statusCodeCounts.compute(String.valueOf(statusCode), (k, v) -> {
             if (v == null) {
                 v = new AtomicLong();
             }
@@ -42,10 +49,9 @@ public class MetricsCollectorImpl {
         // Update path counts
         pathCounts.compute(path, (k, v) -> {
             if (v == null) {
-                v = new AtomicLong();
+                v = 0L;
             }
-            v.incrementAndGet();
-            return v;
+            return v + 1;
         });
     }
 
@@ -63,16 +69,16 @@ public class MetricsCollectorImpl {
                 .collect(Collectors.toList());
 
         long totalRequests = requestQueue.size();
-        long totalErrors = statusCodeCounts.values().stream()
-                .filter(count -> {
+        long totalErrors = statusCodeCounts.entrySet().stream()
+                .filter(entry -> {
                     try {
-                        int code = Integer.parseInt(k);
-                        return code >= 400 && code < 500;
+                        int code = Integer.parseInt(entry.getKey());
+                        return code >= 400;
                     } catch (NumberFormatException e) {
                         return false;
                     }
                 })
-                .mapToLong(AtomicLong::get).sum();
+                .mapToLong(entry -> entry.getValue().get()).sum();
 
         long p50 = calculatePercentile(latencies, 50);
         long p95 = calculatePercentile(latencies, 95);

@@ -17,7 +17,7 @@ public interface KPIRepository extends JpaRepository<KPI, UUID> {
 
     List<KPI> findByOrganizationNameAndStatus(String organizationName, String status);
 
-    List<KPI> findByCodeFragment(String organizationName, String codeFragment);
+    List<KPI> findByOrganizationNameAndCodeContaining(String organizationName, String codeFragment);
 
-    List<KPI> findAllByOrganizationOrderByCreatedAtDesc(String organizationName);
+    List<KPI> findAllByOrganizationNameOrderByCreatedAtDesc(String organizationName);
 }

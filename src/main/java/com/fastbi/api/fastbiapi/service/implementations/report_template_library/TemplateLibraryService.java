@@ -4,6 +4,8 @@ import com.fastbi.api.fastbiapi.model.ReportTemplate;
 import com.fastbi.api.fastbiapi.model.ReportTemplateSection;
 import com.fastbi.api.fastbiapi.model.ReportTemplateVersion;
 import com.fastbi.api.fastbiapi.repository.ReportTemplateRepository;
+import jakarta.persistence.EntityManager;
+import jakarta.persistence.PersistenceContext;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -16,6 +18,9 @@ public class TemplateLibraryService {
 
     @Autowired
     private ReportTemplateRepository templateRepository;
+
+    @PersistenceContext
+    private EntityManager entityManager;
 
     public ReportTemplate createTemplate(String name, String description, String scope,
                                           String templateContent, String organizationName) {
@@ -45,10 +50,7 @@ public class TemplateLibraryService {
         }
 
         try {
-            return templateRepository.getEntityManager()
-                    .createQuery(jpql, ReportTemplate.class)
-                    .setParameters(params)
-                    .getSingleResult();
+            return findOptional(jpql, params, ReportTemplate.class).orElse(null);
         } catch (Exception e) {
             return null;
         }
@@ -116,13 +118,9 @@ public class TemplateLibraryService {
 
         // Find the version to rollback to
         String jpql = "SELECT v FROM ReportTemplateVersion v WHERE v.templateId = :templateId AND v.versionNumber = :version";
-        Map<String, Object> params = new HashMap<>();
-        params.put("templateId", template.getId());
-        params.put("version", version);
-
-        List<ReportTemplateVersion> versions = templateRepository.getEntityManager()
-                .createQuery(jpql, ReportTemplateVersion.class)
-                .setParameters(params)
+        List<ReportTemplateVersion> versions = entityManager.createQuery(jpql, ReportTemplateVersion.class)
+                .setParameter("templateId", template.getId())
+                .setParameter("version", version)
                 .getResultList();
 
         if (!versions.isEmpty()) {
@@ -143,10 +141,7 @@ public class TemplateLibraryService {
         Map<String, Object> params = new HashMap<>();
         params.put("orgName", organizationName);
 
-        return templateRepository.getEntityManager()
-                .createQuery(jpql, ReportTemplate.class)
-                .setParameters(params)
-                .getResultList();
+        return findList(jpql, params, ReportTemplate.class);
     }
 
     public List<ReportTemplateVersion> listVersions(String name, String organizationName) {
@@ -158,21 +153,14 @@ public class TemplateLibraryService {
             params.put("name", name);
             params.put("orgName", organizationName);
 
-            Optional<ReportTemplate> templateOpt = templateRepository.getEntityManager()
-                    .createQuery(jpql, ReportTemplate.class)
-                    .setParameters(params)
-                    .getSingleResult();
+            Optional<ReportTemplate> templateOpt = findOptional(jpql, params, ReportTemplate.class);
 
             if (templateOpt.isPresent()) {
                 UUID templateId = templateOpt.get().getId();
 
                 String versionsJpql = "SELECT v FROM ReportTemplateVersion v WHERE v.templateId = :templateId ORDER BY v.versionNumber DESC";
-                Map<String, Object> versionsParams = new HashMap<>();
-                versionsParams.put("templateId", templateId);
-
-                return templateRepository.getEntityManager()
-                        .createQuery(versionsJpql, ReportTemplateVersion.class)
-                        .setParameters(versionsParams)
+                return entityManager.createQuery(versionsJpql, ReportTemplateVersion.class)
+                        .setParameter("templateId", templateId)
                         .getResultList();
             }
         }
@@ -189,26 +177,33 @@ public class TemplateLibraryService {
             params.put("name", name);
             params.put("orgName", organizationName);
 
-            Optional<ReportTemplate> templateOpt = templateRepository.getEntityManager()
-                    .createQuery(jpql, ReportTemplate.class)
-                    .setParameters(params)
-                    .getSingleResult();
+            Optional<ReportTemplate> templateOpt = findOptional(jpql, params, ReportTemplate.class);
 
             if (templateOpt.isPresent()) {
                 UUID templateId = templateOpt.get().getId();
 
                 String versionJpql = "SELECT v FROM ReportTemplateVersion v WHERE v.templateId = :templateId AND v.versionNumber = :version";
-                Map<String, Object> versionParams = new HashMap<>();
-                versionParams.put("templateId", templateId);
-                versionParams.put("version", version);
-
-                return templateRepository.getEntityManager()
-                        .createQuery(versionJpql, ReportTemplateVersion.class)
-                        .setParameters(versionParams)
-                        .getSingleResult();
+                return entityManager.createQuery(versionJpql, ReportTemplateVersion.class)
+                        .setParameter("templateId", templateId)
+                        .setParameter("version", version)
+                        .getResultStream()
+                        .findFirst()
+                        .orElse(null);
             }
         }
 
         return null;
+    }
+
+    private <T> List<T> findList(String jpql, Map<String, Object> params, Class<T> type) {
+        var query = entityManager.createQuery(jpql, type);
+        params.forEach(query::setParameter);
+        return query.getResultList();
+    }
+
+    private <T> Optional<T> findOptional(String jpql, Map<String, Object> params, Class<T> type) {
+        var query = entityManager.createQuery(jpql, type);
+        params.forEach(query::setParameter);
+        return query.getResultStream().findFirst();
     }
 }
