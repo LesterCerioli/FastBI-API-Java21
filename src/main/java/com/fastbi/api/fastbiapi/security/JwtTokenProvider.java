@@ -1,9 +1,9 @@
 package com.fastbi.api.fastbiapi.security;
 
-import com.nimbusds.jose.jwt.JJWT;
-import com.nimbusds.jose.jwt.SignedJWT;
-import com.nimbusds.jose.jwt.model.RSAJWTClaimsSet;
-import com.nimbusds.jose.jwt.parser.JWTParser;
+import com.nimbusds.jwt.JJWT;
+import com.nimbusds.jwt.SignedJWT;
+import com.nimbusds.jwt.model.RSAJWTClaimsSet;
+import com.nimbusds.jwt.parser.JWTParser;
 import org.springframework.security.core.GrantedAuthority;
 import org.springframework.stereotype.Component;
 
