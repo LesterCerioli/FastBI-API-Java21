@@ -1,89 +1,90 @@
 package com.fastbi.api.fastbiapi.security;
 
+import com.fastbi.api.fastbiapi.service.implementations.AuthTokenService;
 import com.nimbusds.jwt.JWTParser;
 import com.nimbusds.jwt.SignedJWT;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.Authentication;
-import org.springframework.security.core.GrantedAuthority;
-import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Component;
 import org.springframework.web.filter.OncePerRequestFilter;
 
 import java.io.IOException;
-import java.util.*;
-import java.util.stream.Collectors;
+import java.util.Collections;
 
 @Component
 public class JwtAuthenticationFilter extends OncePerRequestFilter {
 
-    @Value("${jwt.secret}")
-    private String jwtSecret;
+    @Autowired
+    private AuthTokenService authTokenService;
 
     @Value("${jwt.header_name:Authorization}")
     private String jwtHeaderName;
 
     @Override
+    protected boolean shouldNotFilter(HttpServletRequest request) {
+        String path = request.getRequestURI();
+        return path.startsWith("/api/v1/auth/")
+                || path.startsWith("/swagger-ui")
+                || path.equals("/swagger-ui.html")
+                || path.startsWith("/webjars/")
+                || path.startsWith("/v3/api-docs");
+    }
+
+    @Override
     protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain filterChain)
             throws ServletException, IOException {
 
-        String token = getTokenFromRequest(request);
+        String authHeader = request.getHeader(jwtHeaderName);
+        if (authHeader == null || authHeader.isEmpty()) {
+            writeUnauthorized(response, "Missing authorization header", null);
+            return;
+        }
 
-        if (token != null && !token.isEmpty()) {
-            try {
-                SignedJWT signedJWT = (SignedJWT) JWTParser.parse(token);
+        String token;
+        if (authHeader.length() > 7 && authHeader.startsWith("Bearer ")) {
+            token = authHeader.substring(7);
+        } else {
+            writeUnauthorized(response, "Invalid authorization header format. Use 'Bearer <token>'", null);
+            return;
+        }
 
-                String email = signedJWT.getJWTClaimsSet().getSubject();
-                String organizationName = signedJWT.getJWTClaimsSet().getStringClaim("organization_name");
+        if (!authTokenService.validateToken(token)) {
+            writeUnauthorized(response, "Invalid or expired token", "invalid token or expired");
+            return;
+        }
 
-                // Get roles from claims
-                List<String> roles = new ArrayList<>();
-                if (signedJWT.getJWTClaimsSet().getClaim("roles") != null) {
-                    Object claim = signedJWT.getJWTClaimsSet().getClaim("roles");
-                    if (claim instanceof List) {
-                        roles = (List<String>) claim;
-                    } else if (claim instanceof String) {
-                        roles = Arrays.asList(((String) claim).split(","));
-                    }
-                }
+        try {
+            SignedJWT signedJWT = (SignedJWT) JWTParser.parse(token);
+            String clientId = signedJWT.getJWTClaimsSet().getStringClaim("client_id");
 
-                List<GrantedAuthority> authorities = roles.stream()
-                        .map(SimpleGrantedAuthority::new)
-                        .collect(Collectors.toList());
+            Authentication authentication = new UsernamePasswordAuthenticationToken(
+                    clientId,
+                    null,
+                    Collections.emptyList()
+            );
 
-                Authentication authentication = new UsernamePasswordAuthenticationToken(
-                        email,
-                        null,
-                        authorities
-                );
-
-                SecurityContextHolder.getContext().setAuthentication(authentication);
-
-            } catch (Exception e) {
-                response.setStatus(HttpServletResponse.SC_UNAUTHORIZED);
-                response.setContentType("application/json");
-                try {
-                    response.getWriter().write("{\"error\": \"Invalid or expired JWT token\"}");
-                } catch (IOException ex) {
-                    ex.printStackTrace();
-                }
-                return;
-            }
+            SecurityContextHolder.getContext().setAuthentication(authentication);
+        } catch (Exception e) {
+            writeUnauthorized(response, "Invalid or expired token", "invalid token or expired");
+            return;
         }
 
         filterChain.doFilter(request, response);
     }
 
-    private String getTokenFromRequest(HttpServletRequest request) {
-        String bearerToken = request.getHeader(jwtHeaderName);
-        if (bearerToken != null && bearerToken.startsWith("Bearer ")) {
-            return bearerToken.substring(7);
-        }
-        return null;
+    private void writeUnauthorized(HttpServletResponse response, String error, String reason) throws IOException {
+        response.setStatus(HttpServletResponse.SC_UNAUTHORIZED);
+        response.setContentType("application/json");
+        String body = reason == null
+                ? "{\"error\": \"" + error + "\"}"
+                : "{\"error\": \"" + error + "\", \"reason\": \"" + reason + "\"}";
+        response.getWriter().write(body);
     }
 }
